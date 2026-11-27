@@ -4,7 +4,8 @@ import type { DeliveryId, DepositId, TariffId } from "./data";
 
 /* ================================ Типи ================================ */
 
-export type OrderStatus = "pending" | "active" | "rejected" | "completed";
+export type OrderStatus = "pending" | "active" | "rejected" | "completed" | "cancelled";
+export type PrepayStatus = "none" | "awaiting" | "paid" | "cancelled";
 
 export interface Order {
   id: string;
@@ -30,6 +31,14 @@ export interface Order {
   price: number; // оренда + підтверджені продовження, грн
   extraHours: number; // сумарні зміни часу (±)
   adminMessageId?: number;
+  /** Дата/час старту, які клієнт вказав у формі (ISO) */
+  requestedStart?: string;
+  /** true — час старту встановив менеджер */
+  startSetByAdmin?: boolean;
+  /** Передоплата (для бронювань більш ніж за 10 днів); 0 — не потрібна */
+  prepayAmount?: number;
+  prepayStatus?: PrepayStatus;
+  prepayPaidAt?: string;
 }
 
 export interface BotUser {
@@ -50,9 +59,17 @@ export interface ChangeRequest {
   kind: "extend" | "shorten";
   hours: number; // для extend: 24 / 72
   price: number;
-  status: "pending" | "approved" | "rejected";
+  /**
+   * pending — чекає рішення менеджера;
+   * awaiting_payment — менеджер погодив продовження, клієнт має оплатити;
+   * approved — застосовано; rejected — відхилено менеджером;
+   * cancelled — скасовано клієнтом; reverted — скасовано менеджером після «оплати» (гроші не надійшли)
+   */
+  status: "pending" | "awaiting_payment" | "approved" | "rejected" | "cancelled" | "reverted";
   createdAt: string;
   adminMessageId?: number;
+  clientMessageId?: number;
+  paidAt?: string;
 }
 
 /* ================================ Ключі ================================ */
@@ -71,6 +88,7 @@ const K = {
   blPhones: "blacklist:phones",
   request: (id: string) => `req:${id}`,
   rateLimit: (ip: string) => `rl:order:${ip}`,
+  adminAwait: (chatId: number | string) => `admin:await:${chatId}`,
 };
 
 /* ============================= Нормалізація ============================= */
@@ -175,6 +193,22 @@ export async function shiftOrderEnd(order: Order, deltaHours: number): Promise<O
   const end = Math.max(start, Date.parse(order.endDate) + deltaHours * HOUR);
   order.endDate = new Date(end).toISOString();
   order.extraHours += deltaHours;
+  await saveOrder(order);
+  return order;
+}
+
+/**
+ * Встановлює час старту (менеджером). Для заявки, що очікує, повернення = старт + тариф (+ зміни);
+ * для активної оренди тривалість зберігається.
+ */
+export async function setOrderStart(order: Order, start: Date): Promise<Order> {
+  const duration =
+    order.status === "active"
+      ? Date.parse(order.endDate) - Date.parse(order.startDate)
+      : (order.tariffHours + order.extraHours) * HOUR;
+  order.startDate = start.toISOString();
+  order.endDate = new Date(start.getTime() + Math.max(duration, 0)).toISOString();
+  order.startSetByAdmin = true;
   await saveOrder(order);
   return order;
 }
@@ -371,6 +405,34 @@ export async function getChangeRequest(id: string): Promise<ChangeRequest | null
 
 export async function saveChangeRequest(req: ChangeRequest): Promise<void> {
   await getStore().setJSON(K.request(req.id), req);
+}
+
+/* ================= Очікування введення від адміна (час старту) ================= */
+
+export interface AdminAwait {
+  kind: "start";
+  orderId: string;
+  createdAt: string;
+  /** Повідомлення з проханням вказати час (його редагуємо після вибору) */
+  promptMessageId?: number;
+  /** Картка заявки, з якої натиснули кнопку (оновлюємо її теж) */
+  cardChatId?: number;
+  cardMessageId?: number;
+}
+
+export async function setAdminAwait(chatId: number, value: AdminAwait): Promise<void> {
+  await getStore().setJSON(K.adminAwait(chatId), value);
+}
+
+export async function getAdminAwait(chatId: number): Promise<AdminAwait | null> {
+  const v = await getStore().getJSON<AdminAwait>(K.adminAwait(chatId));
+  // Запит часу дійсний 24 години
+  if (v && Date.now() - Date.parse(v.createdAt) > 24 * HOUR) return null;
+  return v;
+}
+
+export async function clearAdminAwait(chatId: number): Promise<void> {
+  await getStore().del(K.adminAwait(chatId));
 }
 
 /* ======================== Обмеження частоти ======================== */

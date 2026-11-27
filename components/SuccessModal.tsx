@@ -1,19 +1,80 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, CircleCheck, X } from "lucide-react";
+import { Check, CircleCheck, Copy, CreditCard, X } from "lucide-react";
 import { TELEGRAM_URL, botDeepLink } from "@/lib/data";
 import { TelegramIcon } from "./ui";
 import NeonSymbol from "./NeonSymbol";
 
+export interface PrepayInfo {
+  amount: number;
+  card: string | null;
+  holder: string | null;
+  bank: string | null;
+}
+
+function PrepayBlock({ prepay, orderId }: { prepay: PrepayInfo; orderId: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    if (!prepay.card) return;
+    try {
+      await navigator.clipboard.writeText(prepay.card.replace(/\s/g, ""));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* буфер обміну недоступний — номер видно на екрані */
+    }
+  };
+
+  return (
+    <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-left">
+      <p className="flex items-center gap-2 font-semibold text-amber-200">
+        <CreditCard className="h-5 w-5 shrink-0" /> Потрібна передоплата 50%
+      </p>
+      <p className="mt-1 text-xs text-amber-100/80">
+        Ви бронюєте більш ніж за 10 днів, тому для закріплення дат потрібна передоплата.
+      </p>
+      <p className="mt-3 font-display text-2xl font-bold text-white">
+        {prepay.amount.toLocaleString("uk-UA").replace(/\u00a0/g, " ")} грн
+      </p>
+      {prepay.card ? (
+        <>
+          <button
+            type="button"
+            onClick={copy}
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-white/15 bg-space-900/70 px-3 py-3 font-mono text-[15px] tracking-wide text-white whitespace-nowrap sm:px-4 sm:text-base transition hover:border-amber-300/60"
+          >
+            {prepay.card}
+            <span className="flex shrink-0 items-center gap-1 font-sans text-xs text-amber-200">
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? "Скопійовано" : "Копіювати"}
+            </span>
+          </button>
+          {(prepay.holder || prepay.bank) && (
+            <p className="mt-1.5 text-xs text-slate-400">{[prepay.holder, prepay.bank].filter(Boolean).join(" · ")}</p>
+          )}
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-slate-300">Реквізити для оплати надішле менеджер.</p>
+      )}
+      <p className="mt-2 text-xs text-slate-400">Призначення: передоплата оренди PS5 #{orderId}</p>
+      <p className="mt-3 text-xs font-medium text-amber-100">
+        Після оплати натисніть «✅ Я оплатив(ла)» у боті — кнопка нижче відкриє його.
+      </p>
+    </div>
+  );
+}
+
 export default function SuccessModal({
   orderId,
   botLinked = false,
+  prepay = null,
   onClose,
 }: {
   orderId: string | null;
   botLinked?: boolean;
+  prepay?: PrepayInfo | null;
   onClose: () => void;
 }) {
   const open = orderId !== null;
@@ -88,6 +149,8 @@ export default function SuccessModal({
               <p className="mt-2 inline-block rounded-lg bg-white/5 px-3 py-1 font-mono text-sm text-ps-neon">#{orderId}</p>
             )}
             <p className="mt-4 text-slate-300">Я вже отримав сповіщення і зв&apos;яжуся з вами найближчим часом.</p>
+
+            {orderId && prepay && <PrepayBlock prepay={prepay} orderId={orderId} />}
 
             {orderId && (
               <div className="mt-6 rounded-2xl border border-[#00F5D4]/30 bg-[#00F5D4]/5 p-4 text-left">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDelivery, getDeposit, getTariff } from "@/lib/data";
+import { calcPrepay, getDelivery, getDeposit, getTariff, needsPrepay } from "@/lib/data";
+import { getPaymentDetails } from "@/lib/payment";
 import {
   createOrder,
   getChatIdByUsername,
@@ -13,9 +14,9 @@ import {
   updateUserProfile,
   type Order,
 } from "@/lib/db";
-import { adminOrderCard, adminOrderKeyboard, clientPendingText, CLIENT_KEYBOARD } from "@/lib/bot/ui";
+import { adminOrderCard, adminOrderKeyboard, clientPendingText, clientPrepayKeyboard, clientPrepayText, CLIENT_KEYBOARD } from "@/lib/bot/ui";
 import { TelegramError, getTelegramConfig, sendMessage, trySendMessage } from "@/lib/telegram";
-import { HOUR, kyivLocalToDate } from "@/lib/time";
+import { HOUR, kyivLocalToDate, kyivToday } from "@/lib/time";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,8 @@ export async function POST(req: Request) {
   const deposit = getDeposit(str(body.deposit, 20));
   const delivery = getDelivery(str(body.delivery, 20));
   const time = TIME_RE.test(str(body.time, 5)) ? str(body.time, 5) : "12:00";
-  const start = kyivLocalToDate(str(body.date, 10), time);
+  const dateStr = str(body.date, 10);
+  const start = kyivLocalToDate(dateStr, time);
 
   const errors: Record<string, string> = {};
   if (name.length < 2) errors.name = "Вкажіть ім'я";
@@ -110,6 +112,7 @@ export async function POST(req: Request) {
 
   /* ---------------- Створення заявки ---------------- */
   const hours = tariff.days * 24;
+  const prepayAmount = needsPrepay(kyivToday(), dateStr) ? calcPrepay(tariff.price) : 0;
   const order: Order = {
     id: `PS5-${shortId()}`,
     clientName: name,
@@ -132,6 +135,10 @@ export async function POST(req: Request) {
     createdAt: new Date().toISOString(),
     price: tariff.price,
     extraHours: 0,
+    requestedStart: start.toISOString(),
+    startSetByAdmin: false,
+    prepayAmount,
+    prepayStatus: prepayAmount ? "awaiting" : "none",
   };
 
   if (dbOk) {
@@ -158,7 +165,14 @@ export async function POST(req: Request) {
   let botLinked = false;
   if (clientChatId) {
     botLinked = Boolean(await trySendMessage(clientChatId, clientPendingText(order), CLIENT_KEYBOARD));
+    if (botLinked && prepayAmount) {
+      await trySendMessage(clientChatId, clientPrepayText(order), { inline_keyboard: clientPrepayKeyboard(order) });
+    }
   }
 
-  return NextResponse.json({ ok: true, orderId: order.id, botLinked });
+  // Реквізити для передоплати показуємо й на сайті (у вікні успіху)
+  const pay = getPaymentDetails();
+  const prepay = prepayAmount ? { amount: prepayAmount, card: pay.card, holder: pay.holder, bank: pay.bank } : null;
+
+  return NextResponse.json({ ok: true, orderId: order.id, botLinked, prepay });
 }

@@ -9,6 +9,10 @@ import {
   TARIFFS,
   TELEGRAM_URL,
   formatUAH,
+  calcPrepay,
+  needsPrepay,
+  PREPAY_PERCENT,
+  PREPAY_THRESHOLD_DAYS,
   getDelivery,
   getDeposit,
   getTariff,
@@ -18,7 +22,7 @@ import {
 } from "@/lib/data";
 import { SectionHeading, TelegramIcon } from "./ui";
 import { useBooking } from "./BookingContext";
-import SuccessModal from "./SuccessModal";
+import SuccessModal, { type PrepayInfo } from "./SuccessModal";
 
 type FieldErrors = Partial<Record<"name" | "phone" | "telegram" | "date", string>>;
 
@@ -107,6 +111,7 @@ export default function BookingForm() {
   const [loading, setLoading] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [botLinked, setBotLinked] = useState(false);
+  const [prepay, setPrepay] = useState<PrepayInfo | null>(null);
   const [minDate, setMinDate] = useState<string>("");
 
   useEffect(() => {
@@ -125,6 +130,8 @@ export default function BookingForm() {
     start.setDate(start.getDate() + t.days);
     return `${start.toLocaleDateString("uk-UA", { day: "2-digit", month: "long" })}, ${time || "12:00"}`;
   }, [date, time, t.days]);
+
+  const prepayNeeded = Boolean(date && minDate && needsPrepay(minDate, date));
 
   const validate = (): FieldErrors => {
     const e: FieldErrors = {};
@@ -172,6 +179,7 @@ export default function BookingForm() {
         ok?: boolean;
         orderId?: string;
         botLinked?: boolean;
+        prepay?: PrepayInfo | null;
         error?: string;
         fields?: FieldErrors;
       };
@@ -180,6 +188,7 @@ export default function BookingForm() {
         throw new Error(data.error || "Не вдалося надіслати заявку");
       }
       setBotLinked(Boolean(data.botLinked));
+      setPrepay(data.prepay ?? null);
       setOrderId(data.orderId ?? "");
       setComment("");
     } catch (err) {
@@ -326,6 +335,12 @@ export default function BookingForm() {
                 <p className="mt-1.5 text-xs text-rose-400">{errors.date}</p>
               ) : (
                 endDate && <p className="mt-1.5 text-xs text-slate-500">Повернення: {endDate}</p>
+              )}
+              {prepayNeeded && (
+                <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                  💳 Бронювання більш ніж за {PREPAY_THRESHOLD_DAYS} днів — потрібна передоплата {PREPAY_PERCENT}% (
+                  {formatUAH(calcPrepay(t.price))}). Реквізити з&apos;являться після відправки заявки.
+                </p>
               )}
             </div>
             <div>
@@ -496,6 +511,17 @@ export default function BookingForm() {
               </p>
             </div>
 
+            {prepayNeeded && (
+              <div className="relative mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm">
+                <p className="font-semibold text-amber-200">
+                  💳 Передоплата {PREPAY_PERCENT}%: {formatUAH(calcPrepay(t.price))}
+                </p>
+                <p className="mt-1 text-xs text-amber-100/70">
+                  Для бронювань більш ніж за {PREPAY_THRESHOLD_DAYS} днів. Решту — при отриманні консолі.
+                </p>
+              </div>
+            )}
+
             <a
               href={TELEGRAM_URL}
               target="_blank"
@@ -508,7 +534,7 @@ export default function BookingForm() {
         </motion.aside>
       </div>
 
-      <SuccessModal orderId={orderId} botLinked={botLinked} onClose={() => setOrderId(null)} />
+      <SuccessModal orderId={orderId} botLinked={botLinked} prepay={prepay} onClose={() => setOrderId(null)} />
     </section>
   );
 }

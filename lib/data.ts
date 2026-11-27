@@ -257,3 +257,21 @@ export const formatUAH = (n: number) => `${n.toLocaleString("uk-UA").replace(/ 
 /** Username бота без @ (для deep-link «Отримувати сповіщення в Telegram») */
 export const BOT_USERNAME = (process.env.NEXT_PUBLIC_BOT_USERNAME || "ps5_kyiv_bot").replace(/^@/, "");
 export const botDeepLink = (orderId: string) => `https://t.me/${BOT_USERNAME}?start=order_${orderId}`;
+
+/* ---------------------------- Передоплата ---------------------------- */
+
+/** Якщо старт оренди більш ніж через стільки днів від сьогодні — потрібна передоплата */
+export const PREPAY_THRESHOLD_DAYS = 10;
+export const PREPAY_PERCENT = 50;
+export const calcPrepay = (price: number) => Math.ceil((price * PREPAY_PERCENT) / 100);
+
+/** Різниця в календарних днях між двома датами «YYYY-MM-DD» */
+export function daysBetween(fromIso: string, toIso: string): number {
+  const a = Date.parse(`${fromIso}T00:00:00Z`);
+  const b = Date.parse(`${toIso}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((b - a) / 86_400_000);
+}
+
+export const needsPrepay = (todayIso: string, startIso: string) =>
+  daysBetween(todayIso, startIso) > PREPAY_THRESHOLD_DAYS;
