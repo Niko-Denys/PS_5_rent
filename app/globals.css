@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-space-900 font-sans text-slate-200 antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 80% -10%, rgba(0, 112, 209, 0.18), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(0, 212, 255, 0.07), transparent 60%),
+    linear-gradient(180deg, #05070d 0%, #0b0f19 50%, #05070d 100%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(0, 212, 255, 0.35);
+  color: #fff;
+}
+
+@layer components {
+  .glass {
+    @apply border border-white/10 bg-white/5 backdrop-blur-md;
+  }
+  .section {
+    @apply relative mx-auto w-full max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 md:py-24 lg:px-8;
+  }
+  .btn-primary {
+    @apply relative inline-flex min-h-[52px] items-center justify-center gap-2 overflow-hidden rounded-2xl bg-ps-blue px-6 font-semibold text-white shadow-blue transition hover:bg-[#0a7fe6] hover:shadow-neon focus:outline-none focus-visible:ring-2 focus-visible:ring-ps-neon active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-ghost {
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 font-semibold text-white backdrop-blur-md transition hover:border-ps-neon/60 hover:bg-white/10 hover:shadow-neon-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ps-neon active:scale-[0.98];
+  }
+  .input {
+    @apply min-h-[52px] w-full rounded-xl border border-white/10 bg-space-900/70 px-4 text-base text-white placeholder:text-slate-500 transition focus:border-ps-neon/70 focus:outline-none focus:ring-2 focus:ring-ps-neon/25;
+  }
+  .label {
+    @apply mb-2 block text-sm font-medium text-slate-300;
+  }
+  .text-gradient {
+    @apply bg-gradient-to-r from-white via-[#9fe9ff] to-ps-neon bg-clip-text text-transparent;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.4);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
