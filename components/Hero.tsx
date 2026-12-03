@@ -3,9 +3,9 @@
 import { useRef } from "react";
 import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
 import { ArrowRight, Flame, Gamepad2, Rocket } from "lucide-react";
-import { TELEGRAM_URL } from "@/lib/data";
+import { TELEGRAM_URL, minPricePerDay } from "@/lib/data";
 import { TelegramIcon } from "./ui";
-import { scrollToId } from "./BookingContext";
+import { scrollToId, useBooking } from "./BookingContext";
 import { ConsoleSvg, GamepadSvg } from "./ConsoleArt";
 import NeonSymbol, { type SymbolKind } from "./NeonSymbol";
 import BrandMark from "./BrandMark";
@@ -128,6 +128,8 @@ function HeroVisual() {
 }
 
 export default function Hero() {
+  const { tariffs } = useBooking();
+  const minPerDay = minPricePerDay(tariffs).toLocaleString("uk-UA").replace(/\u00a0/g, " ");
   const { scrollY } = useScroll();
   const textY = useTransform(scrollY, [0, 600], [0, 80]);
   const textOpacity = useTransform(scrollY, [0, 500], [1, 0.2]);
@@ -215,7 +217,7 @@ export default function Hero() {
           className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6"
         >
           {[
-            ["від 786", "грн / доба"],
+            [`від ${minPerDay}`, "грн / доба"],
             ["5 хв", "оформлення"],
             ["400+", "ігор у підписці"],
           ].map(([v, l]) => (

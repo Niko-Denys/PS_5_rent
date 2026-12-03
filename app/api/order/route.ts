@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { calcPrepay, getDelivery, getDeposit, getTariff, needsPrepay } from "@/lib/data";
 import { getPaymentDetails } from "@/lib/payment";
+import { getTariffs } from "@/lib/pricing";
 import {
   createOrder,
   getChatIdByUsername,
@@ -76,7 +77,7 @@ export async function POST(req: Request) {
   const phone = normalizePhone(phoneRaw);
   const username = normalizeUsername(str(body.telegram, 80)) || null;
   const comment = str(body.comment, 800);
-  const tariff = getTariff(str(body.tariff, 20));
+  const tariff = getTariff(str(body.tariff, 20), await getTariffs());
   const deposit = getDeposit(str(body.deposit, 20));
   const delivery = getDelivery(str(body.delivery, 20));
   const time = TIME_RE.test(str(body.time, 5)) ? str(body.time, 5) : "12:00";

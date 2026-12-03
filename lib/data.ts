@@ -18,41 +18,51 @@ export interface Tariff {
   features: string[];
 }
 
-export const TARIFFS: Tariff[] = [
-  {
-    id: "day1",
-    title: "1 доба",
-    subtitle: "Ідеально, щоб спробувати",
-    days: 1,
-    price: 1000,
-    formLabel: "1 доба (1000 грн)",
-    features: ["PS5 + 2 DualSense", "PS Plus Deluxe (400+ ігор)", "GTA 6 встановлена"],
-  },
-  {
-    id: "day3",
-    title: "3 доби",
-    subtitle: "Вихідні без обмежень",
-    days: 3,
-    price: 2500,
-    oldPrice: 3000,
-    badge: "ХІТ • Економія 500 грн",
-    badgeTone: "hit",
-    formLabel: "3 доби (2500 грн)",
-    features: ["PS5 + 2 DualSense", "PS Plus Deluxe (400+ ігор)", "GTA 6 встановлена", "≈ 833 грн / доба"],
-  },
-  {
-    id: "day7",
-    title: "1 тиждень",
-    subtitle: "7 діб — пройти GTA 6 повністю",
-    days: 7,
-    price: 5500,
-    oldPrice: 7000,
-    badge: "МАКСИМУМ • Економія 1 500 грн",
-    badgeTone: "max",
-    formLabel: "1 тиждень (5500 грн)",
-    features: ["PS5 + 2 DualSense", "PS Plus Deluxe (400+ ігор)", "GTA 6 встановлена", "≈ 786 грн / доба"],
-  },
+export type Prices = Record<TariffId, number>;
+
+/** Ціни за замовчуванням. Актуальні ціни зберігаються в базі й змінюються в адмін-панелі бота (💰 Ціни). */
+export const DEFAULT_PRICES: Prices = { day1: 800, day3: 2000, day7: 4500 };
+
+const TARIFF_META: { id: TariffId; title: string; subtitle: string; days: number; badge?: string; badgeTone?: "hit" | "max" }[] = [
+  { id: "day1", title: "1 доба", subtitle: "Ідеально, щоб спробувати", days: 1 },
+  { id: "day3", title: "3 доби", subtitle: "Вихідні без обмежень", days: 3, badge: "ХІТ", badgeTone: "hit" },
+  { id: "day7", title: "1 тиждень", subtitle: "7 діб — пройти GTA 6 повністю", days: 7, badge: "МАКСИМУМ", badgeTone: "max" },
 ];
+
+const BASE_FEATURES = ["PS5 + 2 DualSense", "PS Plus Deluxe (400+ ігор)", "GTA 6 встановлена"];
+
+const num = (n: number) => n.toLocaleString("uk-UA").replace(/\u00a0/g, " ");
+
+/**
+ * Будує тарифи з трьох цін. Економія рахується автоматично:
+ * (ціна 1 доби × кількість діб) − ціна тарифу.
+ */
+export function buildTariffs(prices: Prices): Tariff[] {
+  const perDay = prices.day1;
+  return TARIFF_META.map((m) => {
+    const price = prices[m.id];
+    const full = perDay * m.days;
+    const saving = m.days > 1 ? full - price : 0;
+    return {
+      id: m.id,
+      title: m.title,
+      subtitle: m.subtitle,
+      days: m.days,
+      price,
+      oldPrice: saving > 0 ? full : undefined,
+      badge: m.badge ? (saving > 0 ? `${m.badge} • Економія ${num(saving)} грн` : m.badge) : undefined,
+      badgeTone: m.badgeTone,
+      formLabel: `${m.title} (${price} грн)`,
+      features: m.days > 1 ? [...BASE_FEATURES, `≈ ${num(Math.round(price / m.days))} грн / доба`] : BASE_FEATURES,
+    };
+  });
+}
+
+/** Тарифи з цінами за замовчуванням (запасний варіант, якщо база недоступна) */
+export const TARIFFS: Tariff[] = buildTariffs(DEFAULT_PRICES);
+
+/** Мінімальна ціна за добу серед тарифів (для «від … грн / доба») */
+export const minPricePerDay = (tariffs: Tariff[]) => Math.min(...tariffs.map((t) => Math.round(t.price / t.days)));
 
 /* ---------------------------- Застава ---------------------------- */
 
@@ -119,7 +129,7 @@ export const DELIVERY_OPTIONS: { id: DeliveryId; formLabel: string; hint: string
   },
 ];
 
-export const getTariff = (id: string) => TARIFFS.find((t) => t.id === id);
+export const getTariff = (id: string, tariffs: Tariff[] = TARIFFS) => tariffs.find((t) => t.id === id);
 export const getDeposit = (id: string) => DEPOSITS.find((d) => d.id === id);
 export const getDelivery = (id: string) => DELIVERY_OPTIONS.find((d) => d.id === id);
 

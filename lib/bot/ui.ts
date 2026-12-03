@@ -1,4 +1,4 @@
-import { PREPAY_PERCENT, PREPAY_THRESHOLD_DAYS, TELEGRAM_URL, TELEGRAM_USERNAME } from "../data";
+import { PREPAY_PERCENT, PREPAY_THRESHOLD_DAYS, TELEGRAM_URL, TELEGRAM_USERNAME, type Tariff, type TariffId } from "../data";
 import { paymentBlockHtml } from "../payment";
 import type { BotUser, ChangeRequest, Order, OrderStatus } from "../db";
 import { escapeHtml, type InlineKeyboard, type ReplyKeyboard } from "../telegram";
@@ -16,6 +16,7 @@ export const BTN = {
   adminActive: "🎮 Активні оренди",
   adminUsers: "🚫 Користувачі",
   adminStats: "📊 Статистика",
+  adminPrices: "💰 Ціни",
 } as const;
 
 export const CLIENT_KEYBOARD: ReplyKeyboard = {
@@ -30,6 +31,7 @@ export const ADMIN_KEYBOARD: ReplyKeyboard = {
     [{ text: BTN.adminPanel }],
     [{ text: BTN.adminPending }, { text: BTN.adminActive }],
     [{ text: BTN.adminUsers }, { text: BTN.adminStats }],
+    [{ text: BTN.adminPrices }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -40,6 +42,7 @@ export const ADMIN_PANEL_KEYBOARD: InlineKeyboard = [
   [{ text: "🎮 Активні оренди (Керування часом)", callback_data: "a:p:active" }],
   [{ text: "🚫 Користувачі та блокування", callback_data: "a:p:users" }],
   [{ text: "📊 Статистика та всі заявки", callback_data: "a:p:stats" }],
+  [{ text: "💰 Ціни оренди", callback_data: "a:p:prices" }],
 ];
 
 /* ============================== Статуси ============================== */
@@ -296,10 +299,11 @@ export function clientTimeChangedText(order: Order): string {
   ].join("\n");
 }
 
-export function clientChangeKeyboard(order: Order): InlineKeyboard {
+export function clientChangeKeyboard(order: Order, tariffs: Tariff[]): InlineKeyboard {
+  const price = (days: number) => tariffs.find((t) => t.days === days)?.price ?? 0;
   return [
-    [{ text: "➕ Продовжити на +1 добу (1000 грн)", callback_data: `c:x:${order.id}:24` }],
-    [{ text: "➕ Продовжити на +3 доби (2500 грн)", callback_data: `c:x:${order.id}:72` }],
+    [{ text: `➕ Продовжити на +1 добу (${price(1)} грн)`, callback_data: `c:x:${order.id}:24` }],
+    [{ text: `➕ Продовжити на +3 доби (${price(3)} грн)`, callback_data: `c:x:${order.id}:72` }],
     [{ text: "➖ Зменшити час / Повернути раніше", callback_data: `c:s:${order.id}` }],
   ];
 }
@@ -389,3 +393,40 @@ export function adminPaidNoticeText(opts: { order: Order; amount: number; what: 
     "Перевірте надходження на картку. Якщо оплата не надійшла — натисніть кнопку нижче.",
   ].join("\n");
 }
+
+/* ============================== Ціни (адмін) ============================== */
+
+export function adminPricesText(tariffs: Tariff[], note?: string): string {
+  const lines = [
+    "💰 <b>Ціни оренди</b>",
+    "",
+    ...tariffs.map((t) => {
+      const saving = t.oldPrice ? t.oldPrice - t.price : 0;
+      return `• <b>${t.title}</b> — ${t.price} грн${saving > 0 ? ` <i>(економія ${saving} грн)</i>` : ""}`;
+    }),
+    "",
+    "Економія рахується автоматично від ціни 1 доби.",
+    "Нові ціни одразу з'являються на сайті та в боті; на вже створені заявки не впливають.",
+  ];
+  if (note) lines.push("", note);
+  return lines.join("\n");
+}
+
+export function adminPricesKeyboard(tariffs: Tariff[]): InlineKeyboard {
+  return [
+    ...tariffs.map((t) => [{ text: `✏️ Змінити: ${t.title} (${t.price} грн)`, callback_data: `a:pr:${t.id}` }]),
+    [{ text: "🔄 Оновити", callback_data: "a:p:prices:e" }],
+  ];
+}
+
+export function adminPricePrompt(t: Tariff): string {
+  return [
+    `✏️ <b>Нова ціна: ${t.title}</b>`,
+    `Зараз: ${t.price} грн`,
+    "",
+    "Надішліть число в гривнях, наприклад <code>900</code>.",
+    "Скасувати — /cancel",
+  ].join("\n");
+}
+
+export const TARIFF_IDS: TariffId[] = ["day1", "day3", "day7"];

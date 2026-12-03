@@ -6,12 +6,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Оренда PlayStation 5 у Києві — PS5 + GTA 6 + PS Plus Deluxe",
   description:
-    "Прокат PS5 у Києві від 1000 грн/доба: 2 геймпади DualSense, PS Plus Deluxe (400+ ігор) та GTA 6. Застава без великих грошей, самовивіз з Печерського району або доставка таксі.",
+    "Прокат PS5 у Києві подобово: 2 геймпади DualSense, PS Plus Deluxe (400+ ігор) та GTA 6. Застава без великих грошей, самовивіз з Печерського району або доставка таксі.",
   icons: { icon: "/favicon.svg" },
   keywords: ["оренда PS5 Київ", "прокат PlayStation 5", "PS5 напрокат", "оренда приставки", "GTA 6 PS5"],
   openGraph: {
     title: "Оренда PlayStation 5 у Києві — грай вже сьогодні",
-    description: "PS5 + 2 DualSense + PS Plus Deluxe + GTA 6. Від 1000 грн за добу.",
+    description: "PS5 + 2 DualSense + PS Plus Deluxe + GTA 6. Оренда від 1 доби, самовивіз або доставка.",
     locale: "uk_UA",
     type: "website",
   },

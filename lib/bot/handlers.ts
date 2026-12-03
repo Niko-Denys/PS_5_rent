@@ -1,4 +1,6 @@
-import { PREPAY_PERCENT, TARIFFS, TELEGRAM_USERNAME } from "../data";
+import { revalidatePath } from "next/cache";
+import { PREPAY_PERCENT, TELEGRAM_USERNAME, getTariff, type TariffId } from "../data";
+import { PRICE_MAX, PRICE_MIN, getTariffs, setPrice } from "../pricing";
 import {
   banTarget,
   countByStatus,
@@ -62,6 +64,10 @@ import {
   adminOrderKeyboard,
   changeRequestLabel,
   adminPaidNoticeText,
+  adminPricePrompt,
+  adminPricesKeyboard,
+  adminPricesText,
+  TARIFF_IDS,
   adminStartKeyboard,
   adminStartPrompt,
   clientChangeKeyboard,
@@ -173,12 +179,16 @@ async function handleMessage(msg: TgMessage, ctx: BotContext) {
     if (!text.startsWith("/") && !isMenuButton) {
       const pendingInput = await getAdminAwait(chatId);
       if (pendingInput?.kind === "start") return void (await adminStartInput(chatId, pendingInput.orderId, text));
+      if (pendingInput?.kind === "price" && pendingInput.tariffId) {
+        return void (await adminPriceInput(chatId, pendingInput.tariffId, text));
+      }
     }
     if (cmd === "/admin" || text === BTN.adminPanel) return void (await sendAdminPanel(chatId));
     if (cmd === "/pending" || text === BTN.adminPending) return void (await sendPendingList(chatId));
     if (cmd === "/active" || text === BTN.adminActive) return void (await sendActiveList(chatId));
     if (cmd === "/users" || text === BTN.adminUsers) return void (await sendUsersPanel(chatId));
     if (cmd === "/stats" || text === BTN.adminStats) return void (await sendStats(chatId));
+    if (cmd === "/prices" || text === BTN.adminPrices) return void (await sendPricesPanel(chatId));
     if (cmd === "/ban" || cmd === "/unban") return void (await banCommand(chatId, cmd === "/ban", arg));
   }
 
@@ -292,6 +302,7 @@ async function showMyRental(chatId: number, ctx: BotContext, edit?: TgMessage) {
 
 async function showChangeMenu(chatId: number, ctx: BotContext) {
   const active = (await listOrdersForChat(chatId, 20)).filter((o) => o.status === "active");
+  const tariffs = await getTariffs();
   if (!active.length) {
     await sendMessage(chatId, "Зараз немає активної оренди, час якої можна змінити.", {
       inline_keyboard: [[{ text: "🌐 Забронювати на сайті", url: `${ctx.origin}/#booking` }]],
@@ -299,7 +310,7 @@ async function showChangeMenu(chatId: number, ctx: BotContext) {
     return;
   }
   for (const o of active) {
-    await sendMessage(chatId, `${clientTimerText(o)}\n\nОберіть дію 👇`, { inline_keyboard: clientChangeKeyboard(o) });
+    await sendMessage(chatId, `${clientTimerText(o)}\n\nОберіть дію 👇`, { inline_keyboard: clientChangeKeyboard(o, tariffs) });
   }
 }
 
@@ -383,7 +394,7 @@ async function handleClientCallback(cq: CallbackQuery, parts: string[], ctx: Bot
   }
 
   const hours = action === "x" ? (hoursStr === "72" ? 72 : 24) : 0;
-  const price = action === "x" ? (TARIFFS.find((t) => t.days * 24 === hours)?.price ?? 0) : 0;
+  const price = action === "x" ? ((await getTariffs()).find((t) => t.days * 24 === hours)?.price ?? 0) : 0;
   const req: ChangeRequest = {
     id: shortId(8),
     orderId: order.id,
@@ -425,6 +436,7 @@ async function handleAdminCallback(cq: CallbackQuery, parts: string[]) {
       if (id === "active") return void (await sendActiveList(chatId));
       if (id === "users") return void (await sendUsersPanel(chatId, action === "e" ? msg : undefined));
       if (id === "stats") return void (await sendStats(chatId, action === "e" ? msg : undefined));
+      if (id === "prices") return void (await sendPricesPanel(chatId, action === "e" ? msg : undefined));
       return;
     }
     case "o":
@@ -433,6 +445,15 @@ async function handleAdminCallback(cq: CallbackQuery, parts: string[]) {
       return void (await adminTimeAction(cq, id, action));
     case "s":
       return void (await adminStartChoice(cq, id, action));
+    case "pr": {
+      // Запит нової ціни тарифу
+      const tariffId = id as TariffId;
+      if (!TARIFF_IDS.includes(tariffId)) return void (await answerCallback(cq.id, "Невідомий тариф"));
+      const t = getTariff(tariffId, await getTariffs())!;
+      await setAdminAwait(chatId, { kind: "price", orderId: "", tariffId, createdAt: new Date().toISOString() });
+      await sendMessage(chatId, adminPricePrompt(t));
+      return void (await answerCallback(cq.id, `Надішліть нову ціну: ${t.title}`));
+    }
     case "r":
       return void (await adminRequestAction(cq, id, action));
     case "u": {
@@ -900,6 +921,35 @@ async function clientExtendPaymentAction(cq: CallbackQuery, action: string, reqI
   }
   await refreshOrderMessages(order);
   await answerCallback(cq.id, "Дякуємо! Час оренди оновлено ✅");
+}
+
+/* ================================ Ціни ================================ */
+
+async function sendPricesPanel(chatId: number, edit?: TgMessage, note?: string) {
+  const tariffs = await getTariffs();
+  const text = adminPricesText(tariffs, note);
+  const kb = adminPricesKeyboard(tariffs);
+  if (edit) await editMessage(edit.chat.id, edit.message_id, text, kb);
+  else await sendMessage(chatId, text, { inline_keyboard: kb });
+}
+
+async function adminPriceInput(chatId: number, tariffId: TariffId, text: string) {
+  const value = Number(text.replace(/грн|uah|₴/gi, "").replace(/[\s ]/g, "").replace(",", "."));
+  if (!Number.isFinite(value) || value < PRICE_MIN || value > PRICE_MAX) {
+    await sendMessage(chatId, `🤔 Надішліть ціну числом від ${PRICE_MIN} до ${PRICE_MAX} грн, наприклад <code>900</code>.\nСкасувати — /cancel`);
+    return;
+  }
+  await setPrice(tariffId, value);
+  await clearAdminAwait(chatId);
+  // Оновлюємо сайт одразу, не чекаючи 5 хвилин
+  try {
+    revalidatePath("/");
+  } catch (err) {
+    console.error("[prices] revalidatePath:", err);
+  }
+  const t = getTariff(tariffId, await getTariffs())!;
+  await sendMessage(chatId, `✅ Ціну оновлено: <b>${t.title} — ${t.price} грн</b>`, ADMIN_KEYBOARD);
+  await sendPricesPanel(chatId);
 }
 
 /* =============================== Адмін-панель =============================== */

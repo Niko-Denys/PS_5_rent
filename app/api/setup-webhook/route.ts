@@ -18,6 +18,7 @@ const ADMIN_COMMANDS = [
   { command: "active", description: "Активні оренди" },
   { command: "users", description: "Користувачі та блокування" },
   { command: "stats", description: "Статистика" },
+  { command: "prices", description: "Ціни оренди (змінити)" },
   { command: "ban", description: "Заблокувати: /ban @username або +380…" },
   { command: "unban", description: "Розблокувати: /unban @username або +380…" },
 ];

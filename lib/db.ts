@@ -410,8 +410,11 @@ export async function saveChangeRequest(req: ChangeRequest): Promise<void> {
 /* ================= Очікування введення від адміна (час старту) ================= */
 
 export interface AdminAwait {
-  kind: "start";
+  /** start — чекаємо час старту оренди; price — чекаємо нову ціну тарифу */
+  kind: "start" | "price";
   orderId: string;
+  /** Для kind = "price": який тариф змінюємо */
+  tariffId?: TariffId;
   createdAt: string;
   /** Повідомлення з проханням вказати час (його редагуємо після вибору) */
   promptMessageId?: number;

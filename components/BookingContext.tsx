@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import type { DeliveryId, DepositId, TariffId } from "@/lib/data";
+import { TARIFFS, type DeliveryId, type DepositId, type Tariff, type TariffId } from "@/lib/data";
 
 interface BookingState {
+  /** Актуальні тарифи (ціни з бази) */
+  tariffs: Tariff[];
   tariff: TariffId;
   deposit: DepositId;
   delivery: DeliveryId;
@@ -16,7 +18,7 @@ interface BookingState {
 
 const BookingContext = createContext<BookingState | null>(null);
 
-export function BookingProvider({ children }: { children: React.ReactNode }) {
+export function BookingProvider({ children, tariffs = TARIFFS }: { children: React.ReactNode; tariffs?: Tariff[] }) {
   const [tariff, setTariffState] = useState<TariffId>("day3");
   const [deposit, setDepositState] = useState<DepositId>("contract");
   const [delivery, setDelivery] = useState<DeliveryId>("pickup");
@@ -33,8 +35,8 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ tariff, deposit, delivery, setTariff, setDeposit, setDelivery, pulse }),
-    [tariff, deposit, delivery, setTariff, setDeposit, pulse],
+    () => ({ tariffs, tariff, deposit, delivery, setTariff, setDeposit, setDelivery, pulse }),
+    [tariffs, tariff, deposit, delivery, setTariff, setDeposit, pulse],
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;

@@ -1,4 +1,5 @@
 import { BookingProvider } from "@/components/BookingContext";
+import { getTariffs } from "@/lib/pricing";
 import BackgroundSymbols from "@/components/BackgroundSymbols";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
@@ -11,9 +12,13 @@ import BookingForm from "@/components/BookingForm";
 import MobileBar from "@/components/MobileBar";
 import Footer from "@/components/Footer";
 
-export default function HomePage() {
+/** Сторінка перебудовується щонайменше раз на 5 хв; після зміни цін у боті — одразу (revalidatePath). */
+export const revalidate = 300;
+
+export default async function HomePage() {
+  const tariffs = await getTariffs();
   return (
-    <BookingProvider>
+    <BookingProvider tariffs={tariffs}>
       <BackgroundSymbols />
       <Header />
       <main>

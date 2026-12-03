@@ -8,8 +8,8 @@ import { scrollToId, useBooking } from "./BookingContext";
 
 /** Фіксована нижня панель швидкого бронювання (лише мобільні) */
 export default function MobileBar() {
-  const { tariff } = useBooking();
-  const t = getTariff(tariff)!;
+  const { tariff, tariffs } = useBooking();
+  const t = getTariff(tariff, tariffs)!;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

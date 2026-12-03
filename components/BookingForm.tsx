@@ -6,7 +6,6 @@ import { AlertCircle, AtSign, CalendarDays, Clock, Loader2, MessageSquare, Phone
 import {
   DELIVERY_OPTIONS,
   DEPOSITS,
-  TARIFFS,
   TELEGRAM_URL,
   formatUAH,
   calcPrepay,
@@ -97,7 +96,7 @@ function Segmented<T extends string>({
 }
 
 export default function BookingForm() {
-  const { tariff, deposit, delivery, setTariff, setDeposit, setDelivery, pulse } = useBooking();
+  const { tariffs, tariff, deposit, delivery, setTariff, setDeposit, setDelivery, pulse } = useBooking();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -120,7 +119,7 @@ export default function BookingForm() {
     setDate((d) => d || today);
   }, []);
 
-  const t = getTariff(tariff)!;
+  const t = getTariff(tariff, tariffs)!;
   const d = getDeposit(deposit)!;
 
   const endDate = useMemo(() => {
@@ -310,7 +309,7 @@ export default function BookingForm() {
               value={tariff}
               onChange={setTariff}
               highlight={pulse.field === "tariff" ? pulse.n : undefined}
-              options={TARIFFS.map((x) => ({ id: x.id, label: x.formLabel }))}
+              options={tariffs.map((x) => ({ id: x.id, label: x.formLabel }))}
             />
           </div>
 

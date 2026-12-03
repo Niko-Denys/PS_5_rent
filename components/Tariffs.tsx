@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, CircleCheck, Clock, Flame, Sparkles } from "lucide-react";
-import { TARIFFS, formatUAH, type Tariff } from "@/lib/data";
+import { formatUAH, type Tariff } from "@/lib/data";
 import { SectionHeading } from "./ui";
 import NeonSymbol, { type SymbolKind } from "./NeonSymbol";
 
@@ -146,8 +146,8 @@ function TariffCard({ t, index }: { t: Tariff; index: number }) {
 }
 
 export default function Tariffs() {
-  const { tariff } = useBooking();
-  const current = TARIFFS.find((t) => t.id === tariff);
+  const { tariff, tariffs } = useBooking();
+  const current = tariffs.find((t) => t.id === tariff);
 
   return (
     <section id="tariffs" className="section">
@@ -177,7 +177,7 @@ export default function Tariffs() {
       </motion.div>
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:items-stretch lg:gap-6">
-        {TARIFFS.map((t, i) => (
+        {tariffs.map((t, i) => (
           <TariffCard key={t.id} t={t} index={i} />
         ))}
       </div>
